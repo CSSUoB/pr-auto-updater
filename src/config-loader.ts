@@ -15,8 +15,12 @@ export class ConfigLoader {
   }
 
   pullRequestFilter(): string {
-    // one of 'all', 'protected', 'labelled' or 'auto_merge'.
-    return this.getValue('PR_FILTER', false, 'all');
+    return this.getChoice('PR_FILTER', [
+      'all',
+      'protected',
+      'labelled',
+      'auto_merge',
+    ]);
   }
 
   pullRequestLabels(): Array<string> {
@@ -90,7 +94,29 @@ export class ConfigLoader {
   }
 
   pullRequestReadyState(): string {
-    return this.getValue('PR_READY_STATE', false, 'all');
+    return this.getChoice('PR_READY_STATE', [
+      'all',
+      'ready_for_review',
+      'draft',
+    ]);
+  }
+
+  /**
+   * Read an optional setting that only accepts certain values. The first choice
+   * is the default, and is also used when the setting is blank.
+   */
+  private getChoice(key: string, choices: string[]): string {
+    const value =
+      this.getValue(key, false, '').toString().trim().toLowerCase() ||
+      choices[0];
+
+    if (!choices.includes(value)) {
+      throw new Error(
+        `Invalid ${key} value '${value}', must be one of '${choices.join("', '")}'.`,
+      );
+    }
+
+    return value;
   }
 
   getValue(key: string, required = false, defaultVal?: any): any {

@@ -129,10 +129,10 @@ jobs:
           MERGE_CONFLICT_ACTION: 'ignore'
 
       - run: echo 'Merge conflicts found!'
-        if: ${{ steps.autoupdate.outputs.conflicted }}
+        if: ${{ steps.autoupdate.outputs.conflicted == 'true' }}
 
       - run: echo 'No merge conflicts'
-        if: ${{ !steps.autoupdate.outputs.conflicted }}
+        if: ${{ steps.autoupdate.outputs.conflicted != 'true' }}
 ```
 
 ## Examples

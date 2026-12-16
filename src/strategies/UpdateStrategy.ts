@@ -42,18 +42,15 @@ abstract class BaseUpdateStrategy implements UpdateStrategy {
       try {
         ghCore.info(`Attempting branch update...`);
         await this.performUpdate(pull);
-        ghCore.setOutput(Output.Conflicted, false);
         break;
       } catch (e: unknown) {
         if (this.isAuthorisationError(e)) {
           ghCore.error(`Authorisation error: ${errorMessage(e)}`);
-          ghCore.setOutput(Output.Conflicted, false);
           return false;
         }
 
         if (this.isPermissionError(e) && sourceEventOwner !== mergeOptsOwner) {
           ghCore.error(`Fork write access error: ${errorMessage(e)}`);
-          ghCore.setOutput(Output.Conflicted, false);
           return false;
         }
 
@@ -71,7 +68,6 @@ abstract class BaseUpdateStrategy implements UpdateStrategy {
           retries++;
           await sleep(retrySleep);
         } else {
-          ghCore.setOutput(Output.Conflicted, false);
           throw e;
         }
       }

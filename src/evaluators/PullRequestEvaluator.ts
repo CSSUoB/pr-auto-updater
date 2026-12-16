@@ -36,24 +36,6 @@ export class PullRequestEvaluator {
       return false;
     }
 
-    try {
-      const { data: comparison } = await this.github.compareCommits(
-        pull.head.repo.owner.login,
-        pull.head.repo.name,
-        `${pull.head.label}...${pull.base.label}`,
-      );
-
-      if (comparison.behind_by === 0) {
-        ghCore.info('Skipping pull request, up-to-date with base branch.');
-        return false;
-      }
-    } catch (e: unknown) {
-      ghCore.error(
-        `Caught error trying to compare base with head: ${errorMessage(e)}`,
-      );
-      return false;
-    }
-
     const excludedLabels = this.config.excludedLabels();
     if (excludedLabels.length > 0) {
       for (const label of pull.labels) {
@@ -86,14 +68,9 @@ export class PullRequestEvaluator {
 
     if (prFilter === 'labelled') {
       const labels = this.config.pullRequestLabels();
-      if (labels.length === 0) return false;
-
-      for (const label of pull.labels) {
-        if (label.name && labels.includes(label.name)) {
-          return true;
-        }
+      if (!pull.labels.some((l) => l.name && labels.includes(l.name))) {
+        return false;
       }
-      return false;
     }
 
     if (prFilter === 'protected') {
@@ -102,11 +79,33 @@ export class PullRequestEvaluator {
         pull.head.repo.name,
         pull.base.ref,
       );
-      return branch.protected;
+      if (!branch.protected) return false;
     }
 
-    if (prFilter === 'auto_merge') {
-      return pull.auto_merge !== null;
+    if (prFilter === 'auto_merge' && pull.auto_merge === null) return false;
+
+    // Checked last, so a failed comparison only fails the run for a pull request
+    // that would otherwise have been updated.
+    try {
+      const { data: comparison } = await this.github.compareCommits(
+        pull.head.repo.owner.login,
+        pull.head.repo.name,
+        `${pull.head.label}...${pull.base.label}`,
+      );
+
+      // The comparison runs from the pull request's branch to its base branch,
+      // so `ahead_by` counts the base commits the pull request is missing.
+      // `behind_by` counts the pull request's own commits.
+      if (comparison.ahead_by === 0) {
+        ghCore.info('Skipping pull request, up-to-date with base branch.');
+        return false;
+      }
+    } catch (e: unknown) {
+      // Fail the run, but return so any remaining pull requests are still tried.
+      ghCore.setFailed(
+        `Caught error trying to compare base with head: ${errorMessage(e)}`,
+      );
+      return false;
     }
 
     return true;
