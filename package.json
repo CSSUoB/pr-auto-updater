@@ -36,7 +36,6 @@
     "globals": "^17.15.0",
     "nock": "15.0.7",
     "prettier": "^3.10.2",
-    "ts-auto-mock": "3",
     "ts-node": "^10.9.2",
     "ttypescript": "^1.5.15",
     "typescript": "7.0.2",
