@@ -64,8 +64,30 @@ jobs:
           # Get PR numbers
           NON_CONFLICT_PR=$(gh pr list --head test-non-conflict --json number --jq '.[0].number' --repo "CSSUoB/autoupdate-action-unstable")
           CONFLICT_PR=$(gh pr list --head test-conflict --json number --jq '.[0].number' --repo "CSSUoB/autoupdate-action-unstable")
-          # Check if non-conflicting PR is mergeable (should be true)
-          NON_CONFLICT_STATUS=$(gh pr view "$NON_CONFLICT_PR" --json mergeable --jq '.mergeable' --repo "CSSUoB/autoupdate-action-unstable")
+          # Check the action brought the non-conflicting PR up to date with main,
+          # allowing up to two more minutes in case its run was slow
+          for _ in {1..24}; do
+            BEHIND_BY=$(gh api "repos/CSSUoB/autoupdate-action-unstable/compare/main...test-non-conflict" --jq '.behind_by')
+            echo "Non-conflicting PR commits behind main: $BEHIND_BY"
+            if [[ "$BEHIND_BY" == "0" ]]; then
+              break
+            fi
+            sleep 5
+          done
+          if [[ "$BEHIND_BY" != "0" ]]; then
+            echo "Non-conflicting PR was not updated"
+            exit 1
+          fi
+          # Check if non-conflicting PR is mergeable (should be true). GitHub works
+          # this out on demand and answers UNKNOWN until then, so ask for up to a minute
+          for _ in {1..12}; do
+            NON_CONFLICT_STATUS=$(gh pr view "$NON_CONFLICT_PR" --json mergeable --jq '.mergeable' --repo "CSSUoB/autoupdate-action-unstable")
+            echo "Non-conflicting PR mergeable status: $NON_CONFLICT_STATUS"
+            if [[ "$NON_CONFLICT_STATUS" != "UNKNOWN" ]]; then
+              break
+            fi
+            sleep 5
+          done
           if [[ "$NON_CONFLICT_STATUS" != "MERGEABLE" ]]; then
             echo "Non-conflicting PR is not mergeable"
             exit 1
