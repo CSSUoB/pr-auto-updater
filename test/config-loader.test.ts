@@ -18,13 +18,6 @@ const tests = [
     type: 'bool',
   },
   {
-    name: 'pullRequestFilter',
-    envVar: 'PR_FILTER',
-    required: false,
-    default: 'all',
-    type: 'string',
-  },
-  {
     name: 'pullRequestLabels',
     envVar: 'PR_LABELS',
     required: false,
@@ -94,13 +87,6 @@ const tests = [
     default: '',
     type: 'string',
   },
-  {
-    name: 'pullRequestReadyState',
-    envVar: 'PR_READY_STATE',
-    required: false,
-    default: 'all',
-    type: 'string',
-  },
 ];
 
 for (const testDef of tests) {
@@ -167,6 +153,73 @@ for (const testDef of tests) {
     });
   }
 }
+
+describe('pullRequestFilter', () => {
+  afterEach(() => {
+    delete process.env.PR_FILTER;
+  });
+
+  test("defaults to 'all' when PR_FILTER is not defined", () => {
+    expect(new ConfigLoader().pullRequestFilter()).toEqual('all');
+  });
+
+  test.each([
+    ['all', 'all'],
+    ['protected', 'protected'],
+    ['labelled', 'labelled'],
+    ['auto_merge', 'auto_merge'],
+    [' Labelled ', 'labelled'],
+    ['', 'all'],
+  ])("reads '%s' as '%s'", (input, expected) => {
+    process.env.PR_FILTER = input;
+    expect(new ConfigLoader().pullRequestFilter()).toEqual(expected);
+  });
+
+  // An unrecognised value previously matched no filter, so every pull request
+  // was updated.
+  test.each(['labeled', 'automerge'])(
+    "throws on the unsupported value '%s'",
+    (filter) => {
+      process.env.PR_FILTER = filter;
+      expect(() => new ConfigLoader().pullRequestFilter()).toThrow(
+        `Invalid PR_FILTER value '${filter}', must be one of 'all', 'protected', 'labelled', 'auto_merge'.`,
+      );
+    },
+  );
+});
+
+describe('pullRequestReadyState', () => {
+  afterEach(() => {
+    delete process.env.PR_READY_STATE;
+  });
+
+  test("defaults to 'all' when PR_READY_STATE is not defined", () => {
+    expect(new ConfigLoader().pullRequestReadyState()).toEqual('all');
+  });
+
+  test.each([
+    ['all', 'all'],
+    ['ready_for_review', 'ready_for_review'],
+    ['draft', 'draft'],
+    [' Draft ', 'draft'],
+    ['', 'all'],
+  ])("reads '%s' as '%s'", (input, expected) => {
+    process.env.PR_READY_STATE = input;
+    expect(new ConfigLoader().pullRequestReadyState()).toEqual(expected);
+  });
+
+  // An unrecognised value previously matched no state, so drafts and ready pull
+  // requests were both updated.
+  test.each(['ready', 'drafts'])(
+    "throws on the unsupported value '%s'",
+    (state) => {
+      process.env.PR_READY_STATE = state;
+      expect(() => new ConfigLoader().pullRequestReadyState()).toThrow(
+        `Invalid PR_READY_STATE value '${state}', must be one of 'all', 'ready_for_review', 'draft'.`,
+      );
+    },
+  );
+});
 
 describe('updateMethod', () => {
   afterEach(() => {

@@ -200,9 +200,11 @@ describe('test `prNeedsUpdate`', () => {
       full_name: `${owner}/${repo}`,
     } as any;
 
+    (config.excludedLabels as Mock).mockReturnValue([]);
+
     const scope = nock('https://api.github.com:443')
       .get(`/repos/${owner}/${repo}/compare/${head}...${base}`)
-      .reply(200, { behind_by: 0 });
+      .reply(200, { ahead_by: 0, behind_by: 1 });
 
     const updater = new AutoUpdater(config, emptyEvent);
     const needsUpdate = await updater.evaluator.prNeedsUpdate(
@@ -243,9 +245,11 @@ describe('test `prNeedsUpdate`', () => {
   });
 
   test('pull request is not behind', async () => {
+    (config.excludedLabels as Mock).mockReturnValue([]);
+
     const scope = nock('https://api.github.com:443')
       .get(`/repos/${owner}/${repo}/compare/${head}...${base}`)
-      .reply(200, { behind_by: 0 });
+      .reply(200, { ahead_by: 0, behind_by: 1 });
 
     const updater = new AutoUpdater(config, emptyEvent);
     const needsUpdate = await updater.evaluator.prNeedsUpdate(
@@ -262,7 +266,7 @@ describe('test `prNeedsUpdate`', () => {
 
     const scope = nock('https://api.github.com:443')
       .get(`/repos/${owner}/${repo}/compare/${head}...${base}`)
-      .reply(200, { behind_by: 1 });
+      .reply(200, { ahead_by: 1, behind_by: 1 });
 
     const updater = new AutoUpdater(config, emptyEvent);
     const needsUpdate = await updater.evaluator.prNeedsUpdate(
@@ -282,7 +286,7 @@ describe('test `prNeedsUpdate`', () => {
 
     const scope = nock('https://api.github.com:443')
       .get(`/repos/${owner}/${repo}/compare/${head}...${base}`)
-      .reply(200, { behind_by: 1 });
+      .reply(200, { ahead_by: 1, behind_by: 1 });
 
     const updater = new AutoUpdater(config, emptyEvent);
     const pull = clonePull();
@@ -293,7 +297,7 @@ describe('test `prNeedsUpdate`', () => {
     const needsUpdate = await updater.evaluator.prNeedsUpdate(pull);
 
     expect(needsUpdate).toEqual(false);
-    expect(scope.isDone()).toEqual(true);
+    expect(scope.isDone()).toEqual(false);
     expect(config.excludedLabels).toHaveBeenCalled();
     expect(config.pullRequestFilter).toHaveBeenCalledTimes(0);
     expect(config.pullRequestLabels).toHaveBeenCalledTimes(0);
@@ -306,7 +310,7 @@ describe('test `prNeedsUpdate`', () => {
 
     const scope = nock('https://api.github.com:443')
       .get(`/repos/${owner}/${repo}/compare/${head}...${base}`)
-      .reply(200, { behind_by: 1 });
+      .reply(200, { ahead_by: 1, behind_by: 1 });
 
     const updater = new AutoUpdater(config, emptyEvent);
     const needsUpdate = await updater.evaluator.prNeedsUpdate(
@@ -314,7 +318,7 @@ describe('test `prNeedsUpdate`', () => {
     );
 
     expect(needsUpdate).toEqual(false);
-    expect(scope.isDone()).toEqual(true);
+    expect(scope.isDone()).toEqual(false);
     expect(config.pullRequestFilter).toHaveBeenCalled();
     expect(config.pullRequestLabels).toHaveBeenCalled();
     expect(config.excludedLabels).toHaveBeenCalled();
@@ -327,7 +331,7 @@ describe('test `prNeedsUpdate`', () => {
 
     const scope = nock('https://api.github.com:443')
       .get(`/repos/${owner}/${repo}/compare/${head}...${base}`)
-      .reply(200, { behind_by: 1 });
+      .reply(200, { ahead_by: 1, behind_by: 1 });
 
     const updater = new AutoUpdater(config, emptyEvent);
     const pull = clonePull();
@@ -335,7 +339,7 @@ describe('test `prNeedsUpdate`', () => {
     const needsUpdate = await updater.evaluator.prNeedsUpdate(pull);
 
     expect(needsUpdate).toEqual(false);
-    expect(scope.isDone()).toEqual(true);
+    expect(scope.isDone()).toEqual(false);
     expect(config.pullRequestFilter).toHaveBeenCalled();
     expect(config.pullRequestLabels).toHaveBeenCalled();
     expect(config.excludedLabels).toHaveBeenCalled();
@@ -348,7 +352,7 @@ describe('test `prNeedsUpdate`', () => {
 
     const scope = nock('https://api.github.com:443')
       .get(`/repos/${owner}/${repo}/compare/${head}...${base}`)
-      .reply(200, { behind_by: 1 });
+      .reply(200, { ahead_by: 1, behind_by: 1 });
 
     const updater = new AutoUpdater(config, emptyEvent);
     const needsUpdate = await updater.evaluator.prNeedsUpdate(
@@ -356,7 +360,7 @@ describe('test `prNeedsUpdate`', () => {
     );
 
     expect(needsUpdate).toEqual(false);
-    expect(scope.isDone()).toEqual(true);
+    expect(scope.isDone()).toEqual(false);
     expect(config.pullRequestFilter).toHaveBeenCalled();
     expect(config.pullRequestLabels).toHaveBeenCalled();
     expect(config.excludedLabels).toHaveBeenCalled();
@@ -369,7 +373,7 @@ describe('test `prNeedsUpdate`', () => {
 
     const scope = nock('https://api.github.com:443')
       .get(`/repos/${owner}/${repo}/compare/${head}...${base}`)
-      .reply(200, { behind_by: 1 });
+      .reply(200, { ahead_by: 1, behind_by: 1 });
 
     const updater = new AutoUpdater(config, emptyEvent);
     const pull = clonePull();
@@ -386,7 +390,7 @@ describe('test `prNeedsUpdate`', () => {
 
     const comparePr = nock('https://api.github.com:443')
       .get(`/repos/${owner}/${repo}/compare/${head}...${base}`)
-      .reply(200, { behind_by: 1 });
+      .reply(200, { ahead_by: 1, behind_by: 1 });
 
     const getBranch = nock('https://api.github.com:443')
       .get(`/repos/${owner}/${repo}/branches/${base}`)
@@ -408,7 +412,7 @@ describe('test `prNeedsUpdate`', () => {
 
     const comparePr = nock('https://api.github.com:443')
       .get(`/repos/${owner}/${repo}/compare/${head}...${base}`)
-      .reply(200, { behind_by: 1 });
+      .reply(200, { ahead_by: 1, behind_by: 1 });
 
     const updater = new AutoUpdater(config, emptyEvent);
     const needsUpdate = await updater.evaluator.prNeedsUpdate(
@@ -426,7 +430,7 @@ describe('test `prNeedsUpdate`', () => {
     const nockCompareRequest = () =>
       nock('https://api.github.com:443')
         .get(`/repos/${owner}/${repo}/compare/${head}...${base}`)
-        .reply(200, { behind_by: 1 });
+        .reply(200, { ahead_by: 1, behind_by: 1 });
 
     beforeEach(() => {
       (config.excludedLabels as Mock).mockReturnValue([]);
@@ -451,8 +455,8 @@ describe('test `prNeedsUpdate`', () => {
 
     test('pull request is filtered to drafts only', async () => {
       (config.pullRequestReadyState as Mock).mockReturnValue('draft');
-      const readyScope = nockCompareRequest();
-      const draftScope = nockCompareRequest();
+      // Only the draft is compared; a second request would have no mock left.
+      const scope = nockCompareRequest();
       const updater = new AutoUpdater(config, emptyEvent);
 
       const readyPullNeedsUpdate =
@@ -462,9 +466,7 @@ describe('test `prNeedsUpdate`', () => {
 
       expect(readyPullNeedsUpdate).toEqual(false);
       expect(draftPullNeedsUpdate).toEqual(true);
-
-      expect(readyScope.isDone()).toEqual(true);
-      expect(draftScope.isDone()).toEqual(true);
+      expect(scope.isDone()).toEqual(true);
     });
   });
 });
@@ -750,6 +752,24 @@ describe('MergeUpdateStrategy conflict and retry logic', () => {
   });
 });
 
+describe('`conflicted` output across several pull requests', () => {
+  test('stays true when a later pull request updates cleanly', async () => {
+    (config.mergeConflictAction as Mock).mockReturnValue('ignore');
+    const updater = new AutoUpdater(config, emptyEvent);
+    vi.spyOn(updater.github, 'mergeBranch')
+      .mockRejectedValueOnce(new Error('Merge conflict'))
+      .mockResolvedValueOnce({ status: 201, data: { sha: 'abc' } } as any);
+    const setOutputSpy = vi
+      .spyOn(core, 'setOutput')
+      .mockImplementation(() => {});
+
+    await updater.strategy.execute(owner, mergeTestPull as any);
+    await updater.strategy.execute(owner, mergeTestPull as any);
+
+    expect(setOutputSpy.mock.calls).toEqual([[Output.Conflicted, true]]);
+  });
+});
+
 describe('MergeUpdateStrategy authorisation error handling', () => {
   test('handles missing token or opts.auth error', async () => {
     const updater = new AutoUpdater(config, emptyEvent);
@@ -770,7 +790,7 @@ describe('MergeUpdateStrategy authorisation error handling', () => {
         'Authorisation error: Parameter token or opts.auth is required',
       ),
     );
-    expect(setOutputSpy).toHaveBeenCalledWith(Output.Conflicted, false);
+    expect(setOutputSpy).not.toHaveBeenCalled();
     expect(result).toBe(false);
     errorSpy.mockRestore();
     setOutputSpy.mockRestore();
@@ -1030,30 +1050,32 @@ describe('test `pulls` guard clauses', () => {
 });
 
 describe('`prNeedsUpdate` additional filters', () => {
-  const nockCompare = (behindBy = 1) =>
+  const nockCompare = () =>
     nock('https://api.github.com:443')
       .get(`/repos/${owner}/${repo}/compare/${head}...${base}`)
-      .reply(200, { behind_by: behindBy });
+      .reply(200, { ahead_by: 1, behind_by: 1 });
 
   beforeEach(() => {
     (config.excludedLabels as Mock).mockReturnValue([]);
     (config.pullRequestReadyState as Mock).mockReturnValue('all');
   });
 
-  test('returns false and logs if the compare request throws', async () => {
+  test('returns false and fails the run if the compare request throws', async () => {
+    (config.pullRequestFilter as Mock).mockReturnValue('all');
     const updater = new AutoUpdater(config, emptyEvent);
     vi.spyOn(updater.github, 'compareCommits').mockRejectedValue(
       new Error('compare error'),
     );
-    const errorSpy = vi.spyOn(core, 'error').mockImplementation(() => {});
+    const setFailedSpy = vi
+      .spyOn(core, 'setFailed')
+      .mockImplementation(() => {});
 
     const needsUpdate = await updater.evaluator.prNeedsUpdate(clonePull());
 
     expect(needsUpdate).toEqual(false);
-    expect(errorSpy).toHaveBeenCalledWith(
+    expect(setFailedSpy).toHaveBeenCalledWith(
       'Caught error trying to compare base with head: compare error',
     );
-    errorSpy.mockRestore();
   });
 
   test('pull request labels do not match', async () => {
@@ -1065,7 +1087,7 @@ describe('`prNeedsUpdate` additional filters', () => {
     const needsUpdate = await updater.evaluator.prNeedsUpdate(clonePull());
 
     expect(needsUpdate).toEqual(false);
-    expect(scope.isDone()).toEqual(true);
+    expect(scope.isDone()).toEqual(false);
   });
 
   test('excluded labels are checked even when a label has no name', async () => {
@@ -1093,7 +1115,7 @@ describe('`prNeedsUpdate` additional filters', () => {
     const needsUpdate = await updater.evaluator.prNeedsUpdate(clonePull());
 
     expect(needsUpdate).toEqual(false);
-    expect(comparePr.isDone()).toEqual(true);
+    expect(comparePr.isDone()).toEqual(false);
     expect(getBranch.isDone()).toEqual(true);
   });
 
@@ -1118,22 +1140,21 @@ describe('`prNeedsUpdate` additional filters', () => {
     const needsUpdate = await updater.evaluator.prNeedsUpdate(clonePull());
 
     expect(needsUpdate).toEqual(false);
-    expect(scope.isDone()).toEqual(true);
+    expect(scope.isDone()).toEqual(false);
   });
 
   test('pull request ready state is filtered to ready PRs only', async () => {
     (config.pullRequestFilter as Mock).mockReturnValue('all');
     (config.pullRequestReadyState as Mock).mockReturnValue('ready_for_review');
-    const readyScope = nockCompare();
-    const draftScope = nockCompare();
+    // Only the ready pull request is compared.
+    const scope = nockCompare();
     const draftPull = Object.assign(clonePull(), { draft: true });
 
     const updater = new AutoUpdater(config, emptyEvent);
 
     expect(await updater.evaluator.prNeedsUpdate(clonePull())).toEqual(true);
     expect(await updater.evaluator.prNeedsUpdate(draftPull)).toEqual(false);
-    expect(readyScope.isDone()).toEqual(true);
-    expect(draftScope.isDone()).toEqual(true);
+    expect(scope.isDone()).toEqual(true);
   });
 });
 
@@ -1219,7 +1240,7 @@ describe('MergeUpdateStrategy retry logic', () => {
     ).rejects.toThrow('Always fails');
 
     expect(mergeSpy).toHaveBeenCalledTimes(1);
-    expect(setOutputSpy).toHaveBeenCalledWith(Output.Conflicted, false);
+    expect(setOutputSpy).not.toHaveBeenCalled();
   });
 });
 
@@ -1248,7 +1269,7 @@ describe('update strategy error classification', () => {
 
     expect(result).toBe(false);
     expect(mergeSpy).toHaveBeenCalledTimes(1);
-    expect(setOutputSpy).toHaveBeenCalledWith(Output.Conflicted, false);
+    expect(setOutputSpy).not.toHaveBeenCalled();
     expect(errorSpy).toHaveBeenCalledWith('Fork write access error: Forbidden');
   });
 
@@ -1406,7 +1427,7 @@ describe('RebaseUpdateStrategy', () => {
     expect(result).toBe(true);
     expect(rebaseSpy).toHaveBeenCalledWith('PR_node_1');
     expect(mergeSpy).not.toHaveBeenCalled();
-    expect(setOutputSpy).toHaveBeenCalledWith(Output.Conflicted, false);
+    expect(setOutputSpy).not.toHaveBeenCalled();
     expect(infoSpy).toHaveBeenCalledWith(
       'Branch update successful via rebase.',
     );
@@ -1510,7 +1531,7 @@ describe('RebaseUpdateStrategy', () => {
 
     expect(result).toBe(false);
     expect(rebaseSpy).toHaveBeenCalledTimes(1);
-    expect(setOutputSpy).toHaveBeenCalledWith(Output.Conflicted, false);
+    expect(setOutputSpy).not.toHaveBeenCalled();
     expect(errorSpy).toHaveBeenCalledWith(
       expect.stringContaining('Fork write access error'),
     );

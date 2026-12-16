@@ -1,7 +1,9 @@
 import { beforeEach, expect, test, vi } from 'vitest';
+import * as core from '@actions/core';
 
 import config from '../src/config-loader';
 import { AutoUpdater } from '../src/autoupdater';
+import { Output } from '../src/Output';
 import { Router } from '../src/router';
 import type { WebhookEvent } from '@octokit/webhooks-types/schema';
 
@@ -24,6 +26,17 @@ test('invalid event name', async () => {
   const autoUpdateInstance = vi.mocked(AutoUpdater).mock.instances[0];
   expect(autoUpdateInstance.handlePush).toHaveBeenCalledTimes(0);
   expect(autoUpdateInstance.handlePullRequest).toHaveBeenCalledTimes(0);
+});
+
+test('reports no conflicts before handling the event', async () => {
+  const setOutputSpy = vi.spyOn(core, 'setOutput').mockImplementation(() => {});
+  const router = new Router(config, {} as WebhookEvent);
+
+  await router.route('push');
+
+  const { handlePush } = vi.mocked(AutoUpdater).mock.instances[0];
+  expect(setOutputSpy.mock.calls).toEqual([[Output.Conflicted, false]]);
+  expect(setOutputSpy).toHaveBeenCalledBefore(vi.mocked(handlePush));
 });
 
 test('"push" events', async () => {
