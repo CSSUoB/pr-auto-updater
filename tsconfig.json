@@ -10,7 +10,6 @@
     // Type checking only — the shipped bundle is produced by esbuild. Without this
     // a bare `tsc -p` scatters compiled .js next to the sources.
     "noEmit": true,
-    "plugins": [{ "name": "ts-auto-mock" }]
   },
   "include": ["src/**/*", "bin/**/*"],
   "exclude": ["**/*.test.ts"]
