@@ -22,7 +22,7 @@
     "@octokit/webhooks": "^14.4.0",
     "@octokit/webhooks-types": "^7.6.1",
     "@types/node": "^26.6.12",
-    "glob": "^15.0.8"
+    "glob": "^15.0.9"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.6",
