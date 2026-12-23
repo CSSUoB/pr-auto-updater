@@ -1,161 +1,163 @@
-# autoupdate
+# Automatic PR Updater
 
 [![Tests](https://github.com/CSSUoB/pr-auto-updater/actions/workflows/tests.yml/badge.svg)](https://github.com/CSSUoB/pr-auto-updater/actions/workflows/tests.yml) [![codecov](https://codecov.io/gh/CSSUoB/pr-auto-updater/graph/badge.svg?token=KDQTQH6PBC)](https://codecov.io/gh/CSSUoB/pr-auto-updater)
 
-**autoupdate** is a GitHub Action that auto-updates pull requests branches whenever changes land on their destination branch.
+A GitHub Action that keeps pull request branches up to date. When changes land on a branch, it merges them into the open pull requests that target that branch, or rebases those pull requests on top.
+
+![A pull request with merge commits added by the action](/docs/images/autoupdate-example.png)
 
 ## Usage
 
-Create a file, in your repository, at `.github/workflows/autoupdate.yaml` with the following:
+Create `.github/workflows/pr-auto-update.yml` in your repository:
 
 ```yaml
-name: autoupdate
+name: pr-auto-update
 on:
-  # This will trigger on all pushes to all branches.
-  push: {}
-  # Alternatively, you can only trigger if commits are pushed to certain branches, e.g.:
-  # push:
-  #   branches:
-  #     - master
-  #     - unstable
+  push:
+    # List every branch that your pull requests target.
+    branches:
+      - main
+
+permissions:
+  contents: write
+  pull-requests: write
+
 jobs:
-  autoupdate:
-    name: autoupdate
+  pr-auto-update:
     runs-on: ubuntu-latest
     steps:
-      - uses: docker://chinthakagodawita/autoupdate-action:v1
+      - uses: CSSUoB/pr-auto-updater@v6.0.1
         env:
-          GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
 
-This will trigger on all pushes and automatically update any pull requests, if changes are pushed to their destination branch.
+Check the [releases page](https://github.com/CSSUoB/pr-auto-updater/releases) for the latest version. The action runs in Docker, so it needs a Linux runner.
 
-For more information on customising event triggers, see [Github's documentation](https://help.github.com/en/actions/automating-your-workflow-with-github-actions/events-that-trigger-workflows#push-event-push).
+### Running your checks after an update
 
-The following events are supported:
+When the action uses the default `GITHUB_TOKEN`, its updates don't start your `push` workflows, and your `pull_request` workflows wait for someone to approve them. This is [a GitHub restriction](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow#triggering-a-workflow-from-a-workflow).
 
-- push
-- pull_request
-- workflow_run
-- workflow_dispatch
-- schedule
+To run them automatically, use a GitHub App token instead:
+
+1. [Register a GitHub App](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app) with read and write access to **Contents** and **Pull requests**, then install it on your repository.
+2. Save the app's client ID as a repository variable and its private key as a repository secret.
+3. Create a token in the workflow and pass it to the action:
+
+```yaml
+name: pr-auto-update
+on:
+  push:
+    branches:
+      - main
+
+# The app token has its own permissions.
+permissions: {}
+
+jobs:
+  pr-auto-update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/create-github-app-token@v3
+        id: app-token
+        with:
+          client-id: ${{ vars.PR_AUTO_UPDATE_CLIENT_ID }}
+          private-key: ${{ secrets.PR_AUTO_UPDATE_PRIVATE_KEY }}
+
+      - uses: CSSUoB/pr-auto-updater@v6.0.1
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+```
+
+### Supported events
+
+| Event               | Pull requests updated                                                                                                  |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `push`              | Those targeting the branch that was pushed to                                                                          |
+| `pull_request`      | The one that triggered the event                                                                                       |
+| `workflow_run`      | Those targeting the branch the other workflow ran on, if that workflow was started by a `push` or `pull_request` event |
+| `workflow_dispatch` | Those targeting the branch chosen for the run                                                                          |
+| `schedule`          | Those targeting the repository's default branch                                                                        |
 
 ## Configuration
 
-The following configuration options are supported. To change any of these, simply specify it as an `env` value in your workflow file.
+Set these as `env` values on the action's step. Only `GITHUB_TOKEN` is required.
 
-All configuration values, except `GITHUB_TOKEN`, are optional.
+### Which pull requests to update
 
-- `GITHUB_TOKEN`: _autoupdate_ uses this token to perform its operations on your repository. This should generally be set to `"${{ secrets.GITHUB_TOKEN }}"`.
+- `PR_FILTER`: which pull requests to consider.
+  - `all` (default): every pull request.
+  - `labelled`: those with at least one of the labels in `PR_LABELS`.
+  - `protected`: those targeting a [protected branch](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches).
+  - `auto_merge`: those with [auto-merge](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/automatically-merging-a-pull-request) turned on.
+- `PR_LABELS`: a comma-separated list of labels, used when `PR_FILTER` is `labelled`. If it is empty, nothing is updated.
+- `EXCLUDED_LABELS`: a comma-separated list of labels. Pull requests with any of these are skipped, whatever `PR_FILTER` is set to.
+- `PR_READY_STATE`: whether to include drafts.
+  - `all` (default): drafts and pull requests that are ready for review.
+  - `ready_for_review`: skip drafts.
+  - `draft`: only drafts.
 
-  You _may_ want to override this if you want the action to run as a different user than the default actions bot.
+### How to update them
 
-- `DRY_RUN`: Enables 'dry run' mode, possible values are `"true"` or `"false"` (default).
+- `UPDATE_METHOD`: how to bring in the changes.
+  - `merge` (default): add a merge commit.
+  - `rebase`: rebase the pull request's branch. This rewrites its commits, so anyone with a local copy will need to reset it.
+- `MERGE_MSG`: a custom message for the merge commit. Not used when rebasing.
+- `RETRY_COUNT`: how many times to retry a failed update (default: `5`). Merge conflicts are not retried.
+- `RETRY_SLEEP`: how long to wait between retries, in milliseconds (default: `300`).
+- `DRY_RUN`: set to `true` to log what would be updated without changing anything (default: `false`).
 
-  In dry run mode, merge/update operations are logged to the console but not performed. This can be useful if you're testing this action or testing a particular configuration value.
+### What to do about merge conflicts
 
-- `PR_FILTER`: Controls how _autoupdate_ chooses which pull requests to operate on. Possible values are:
+- `MERGE_CONFLICT_ACTION`: what to do when a pull request can't be updated because of a conflict. The remaining pull requests are still updated.
+  - `fail` (default): mark the run as failed.
+  - `ignore`: skip the pull request.
+  - `label`: label the pull request and comment on it.
+- `MERGE_CONFLICT_LABEL`: the label that `label` adds (default: `merge-conflict`).
 
-  - `"all"` (default): No filter, _autoupdate_ will monitor and update all pull requests.
-  - `"labelled"`: Only monitor PRs with a particular label (or set of labels). Requires the `PR_LABELS` option to be defined to. If `PR_LABELS` is not defined, _autoupdate_ will not monitor any pull requests.
-  - `"protected"`: Only monitor PRs that are raised against [protected branches](https://help.github.com/en/github/administering-a-repository/about-protected-branches).
-  - `"auto_merge"`: Only monitor PRs that have ['auto merge'](https://docs.github.com/en/github/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/automatically-merging-a-pull-request) enabled
+If you use `label` together with `PR_FILTER: labelled`, the action also removes the `PR_LABELS` labels, so it stops trying to update that pull request. After fixing the conflict:
 
-- `PR_LABELS`: Controls which labels _autoupdate_ will look for when monitoring PRs. Only used if `PR_FILTER="labelled"`. This can be either a single label or a comma-separated list of labels.
+1. Remove the conflict label. If you leave it on, you won't be told about the next conflict.
+2. Add your `PR_LABELS` label back to turn updates on again.
 
-- `PR_READY_STATE`: Controls how _autoupdate_ monitors pull requests based on their current [draft / ready for review](https://help.github.com/en/github/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/changing-the-stage-of-a-pull-request) state. Possible values are:
+### Example
 
-  - `"all"`: (default): No filter, _autoupdate_ will monitor and update pull requests regardless of ready state.
-  - `"ready_for_review"`: Only monitor PRs that are not currently in the draft state.
-  - `"draft"`: Only monitor PRs that are currently in the draft state.
-
-- `EXCLUDED_LABELS`: Controls which labels _autoupdate_ will ignore when evaluating otherwise-included PRs. This option works with all `PR_FILTER` options and can be either a single label or a comma-separated list of labels.
-
-- `MERGE_MSG`: A custom message to use when creating the merge commit from the destination branch to your pull request's branch.
-
-- `RETRY_COUNT`: The number of times a branch update should be attempted before _autoupdate_ gives up (default: `"5"`).
-
-- `RETRY_SLEEP`: The amount of time (in milliseconds) that _autoupdate_ should wait between branch update attempts (default: `"300"`).
-
-- `MERGE_CONFLICT_ACTION`: Controls how _autoupdate_ handles a merge conflict when updating a PR. Possible values are:
-  - `"fail"` (default): _autoupdate_ will report a failure on each PR that has a merge conflict.
-  - `"ignore"`: _autoupdate_ will silently ignore merge conflicts.
-
-Here's an example workflow file with all of the above options specified:
+This updates pull requests labelled `sync`, unless they are drafts or labelled `on-hold`, and labels any that have conflicts:
 
 ```yaml
-name: autoupdate
-on:
-  push: {}
-jobs:
-  autoupdate:
-    name: autoupdate
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: docker://chinthakagodawita/autoupdate-action:v1
-        env:
-          GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
-          DRY_RUN: 'false'
-          PR_FILTER: 'labelled'
-          PR_LABELS: 'autoupdate,keep up-to-date,integration'
-          EXCLUDED_LABELS: 'dependencies,wontfix'
-          MERGE_MSG: 'Branch was auto-updated.'
-          RETRY_COUNT: '5'
-          RETRY_SLEEP: '300'
-          MERGE_CONFLICT_ACTION: 'fail'
+- uses: CSSUoB/pr-auto-updater@v6.0.1
+  env:
+    GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    PR_FILTER: labelled
+    PR_LABELS: sync
+    EXCLUDED_LABELS: on-hold
+    PR_READY_STATE: ready_for_review
+    MERGE_CONFLICT_ACTION: label
+    MERGE_CONFLICT_LABEL: conflict
 ```
 
 ## Outputs
 
-| Name         | Description                                                                 |
-| ------------ | --------------------------------------------------------------------------- |
-| `conflicted` | `true` or `false` which indicates whether merge conflicts were found or not |
+| Name         | Description                                                      |
+| ------------ | ---------------------------------------------------------------- |
+| `conflicted` | `true` if any pull request had a merge conflict, or else `false` |
 
-Here's an example workflow file with the outputs above:
+To use it in a later step, set `MERGE_CONFLICT_ACTION` to `ignore` or `label`, because `fail` stops the job:
 
 ```yaml
-name: autoupdate
-on:
-  push: {}
-jobs:
-  autoupdate:
-    name: autoupdate
-    runs-on: ubuntu-18.04
-    steps:
-      - uses: docker://chinthakagodawita/autoupdate-action:v1
-        id: autoupdate
-        env:
-          GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
-          MERGE_CONFLICT_ACTION: 'ignore'
+- uses: CSSUoB/pr-auto-updater@v6.0.1
+  id: pr-auto-update
+  env:
+    GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    MERGE_CONFLICT_ACTION: ignore
 
-      - run: echo 'Merge conflicts found!'
-        if: ${{ steps.autoupdate.outputs.conflicted == 'true' }}
-
-      - run: echo 'No merge conflicts'
-        if: ${{ steps.autoupdate.outputs.conflicted != 'true' }}
+- run: echo 'Merge conflicts found'
+  if: steps.pr-auto-update.outputs.conflicted == 'true'
 ```
-
-## Examples
-
-See [chinthakagodawita/autoupdate-test/pulls](https://github.com/chinthakagodawita/autoupdate-test/pulls?q=is%3Apr+is%3Aopen+sort%3Aupdated-desc) for a repository where autoupdate is enabled. This is currently configured to only run on PRs that have the `autoupdate` tag added to them.
-
-Here's a screenshot:
-
-![An example of autoupdate running on a pull request](/docs/images/autoupdate-example.png)
 
 ## Limitations
 
-- Branch updates events caused by this action will not trigger any subsequent workflows
-  - [This is a documented limitation](https://help.github.com/en/actions/automating-your-workflow-with-github-actions/events-that-trigger-workflows#about-workflow-events) for all GH actions:
-    > An action in a workflow run can't trigger a new workflow run. For example, if an action pushes code using the repository's GITHUB_TOKEN, a new workflow will not run even when the repository contains a workflow configured to run when push events occur.
-  - There is [an open issue in the Github community forum](https://github.com/orgs/community/discussions/43427) tracking this
+Pull requests from forks are skipped.
 
-## Coming soon
+## Credits
 
-- Rebase support
-- Token support in custom merge messages
-
-## Also see
-
-- [automerge](https://github.com/pascalgn/automerge-action/) for automatic merging of PRs
-- [autosquash](https://github.com/tibdex/autosquash) for auto-merging with squash support
+Based on [chinthakagodawita/autoupdate](https://github.com/chinthakagodawita/autoupdate). To merge pull requests automatically as well, see [automerge](https://github.com/pascalgn/automerge-action).
