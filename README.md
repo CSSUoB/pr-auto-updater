@@ -28,7 +28,7 @@ jobs:
   pr-auto-update:
     runs-on: ubuntu-latest
     steps:
-      - uses: CSSUoB/pr-auto-updater@v6.0.1
+      - uses: CSSUoB/pr-auto-updater@v7.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
@@ -37,7 +37,7 @@ jobs:
 
 Check the [releases page](https://github.com/CSSUoB/pr-auto-updater/releases) for the latest version. The action runs in Docker, so it needs a Linux runner.
 
-To get new versions without editing your workflow, use the `v6` tag instead. It moves to each new release until the next breaking change. <!-- x-release-please-major -->
+To get new versions without editing your workflow, use the `v7` tag instead. It moves to each new release until the next breaking change. <!-- x-release-please-major -->
 
 ### Running your checks after an update
 
@@ -71,7 +71,7 @@ jobs:
           client-id: ${{ vars.PR_AUTO_UPDATE_CLIENT_ID }}
           private-key: ${{ secrets.PR_AUTO_UPDATE_PRIVATE_KEY }}
 
-      - uses: CSSUoB/pr-auto-updater@v6.0.1
+      - uses: CSSUoB/pr-auto-updater@v7.0.0
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
 ```
@@ -135,7 +135,7 @@ This updates pull requests labelled `sync`, unless they are drafts or labelled `
 <!-- x-release-please-start-version -->
 
 ```yaml
-- uses: CSSUoB/pr-auto-updater@v6.0.1
+- uses: CSSUoB/pr-auto-updater@v7.0.0
   env:
     GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     PR_FILTER: labelled
@@ -159,7 +159,7 @@ To use it in a later step, set `MERGE_CONFLICT_ACTION` to `ignore` or `label`, b
 <!-- x-release-please-start-version -->
 
 ```yaml
-- uses: CSSUoB/pr-auto-updater@v6.0.1
+- uses: CSSUoB/pr-auto-updater@v7.0.0
   id: pr-auto-update
   env:
     GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
