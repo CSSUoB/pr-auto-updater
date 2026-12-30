@@ -4,6 +4,7 @@ node_modules/
 coverage/
 dist/
 yarn.lock
+CHANGELOG.md
 
 # Binary assets.
 docs/images/

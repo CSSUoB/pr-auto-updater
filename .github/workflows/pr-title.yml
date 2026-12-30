@@ -1,0 +1,26 @@
+name: PR title
+
+on:
+  pull_request:
+    types:
+      - opened
+      - edited
+      - reopened
+      - synchronize
+
+permissions: {}
+
+jobs:
+  pr-title:
+    runs-on: ubuntu-latest
+    steps:
+      # release-please works out the next version from these prefixes.
+      - name: Check the title prefix
+        run: |
+          types='feat|fix|perf|revert|deps|docs|style|refactor|test|build|ci|chore'
+          if ! [[ "$TITLE" =~ ^($types)(\([^\)]+\))?!?:\ [^\ ] ]]; then
+            echo "::error::Start the PR title with one of $types, then a colon and a space, such as 'fix: handle empty labels'. Add ! before the colon for a breaking change."
+            exit 1
+          fi
+        env:
+          TITLE: ${{ github.event.pull_request.title }}

@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    if: github.repository == 'CSSUoB/pr-auto-updater'
+    runs-on: ubuntu-latest
+    steps:
+      # Checks don't run on pull requests opened with the default GITHUB_TOKEN.
+      - name: Generate Access Token
+        uses: actions/create-github-app-token@v3
+        id: generate-token
+        with:
+          client-id: ${{ vars.PR_AUTO_UPDATE_CLIENT_ID }}
+          private-key: ${{ secrets.PR_AUTO_UPDATE_PRIVATE_KEY }}
+
+      - name: Update the release PR, or publish the release if it was merged
+        uses: googleapis/release-please-action@v5
+        id: release-please
+        with:
+          token: ${{ steps.generate-token.outputs.token }}
+
+      # Runs every time, so a failed move is put right by the next run.
+      - name: Point the major version tag at the latest release
+        if: ${{ !cancelled() }}
+        run: |
+          tag="${NEW_TAG:-$(gh release view --json tagName --jq .tagName)}"
+          sha="$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)"
+          major="${tag%%.*}"
+          gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$major" -f sha="$sha" -F force=true ||
+            gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$major" -f sha="$sha"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NEW_TAG: ${{ steps.release-please.outputs.tag_name }}
