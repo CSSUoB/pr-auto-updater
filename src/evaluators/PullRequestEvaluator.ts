@@ -1,6 +1,7 @@
 import * as ghCore from '@actions/core';
 import { ConfigLoader } from '../config-loader';
 import { GitHubService } from '../services/GitHubService';
+import { clearConflictLabel } from '../helpers/clearConflictLabel';
 import { errorMessage } from '../helpers/errorMessage';
 import type { PullRequest } from '../types';
 
@@ -98,6 +99,7 @@ export class PullRequestEvaluator {
       // `behind_by` counts the pull request's own commits.
       if (comparison.ahead_by === 0) {
         ghCore.info('Skipping pull request, up-to-date with base branch.');
+        await clearConflictLabel(this.config, this.github, pull);
         return false;
       }
     } catch (e: unknown) {

@@ -42,6 +42,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   (config.githubToken as Mock).mockReturnValue('test-token');
   (config.updateMethod as Mock).mockReturnValue('merge'); // Default to merge for legacy tests
+  (config.excludedLabels as Mock).mockReturnValue([]);
 });
 
 // `resetAllMocks` blanks a spy's implementation rather than restoring it, so
@@ -156,6 +157,7 @@ const clonePull = () => JSON.parse(JSON.stringify(validPull));
 // Helper mock pull for merge/conflict tests
 const mergeTestPull = {
   number: 1,
+  labels: [],
   head: {
     ref: head,
     repo: { name: repo, owner: { login: owner } },
@@ -752,6 +754,239 @@ describe('MergeUpdateStrategy conflict and retry logic', () => {
   });
 });
 
+describe('removing the conflict label', () => {
+  const conflictPull = () => {
+    const pull = clonePull();
+    pull.labels = [{ name: 'sync' }, { name: 'conflict' }];
+    pull.base.repo.full_name = `${owner}/${repo}`;
+    pull.head.repo.full_name = `${owner}/${repo}`;
+    return pull;
+  };
+
+  const setup = (aheadBy: number) => {
+    const updater = new AutoUpdater(config, emptyEvent);
+    return {
+      updater,
+      compare: vi
+        .spyOn(updater.github, 'compareCommits')
+        .mockResolvedValue({ data: { ahead_by: aheadBy } } as any),
+      merge: vi
+        .spyOn(updater.github, 'mergeBranch')
+        .mockResolvedValue({ status: 201, data: { sha: 'abc' } } as any),
+      removeLabel: vi
+        .spyOn(updater.github, 'removeIssueLabel')
+        .mockResolvedValue({} as any),
+      setFailed: vi.spyOn(core, 'setFailed').mockImplementation(() => {}),
+    };
+  };
+
+  beforeEach(() => {
+    (config.pullRequestFilter as Mock).mockReturnValue('labelled');
+    (config.pullRequestLabels as Mock).mockReturnValue(['sync']);
+    (config.excludedLabels as Mock).mockReturnValue([]);
+    (config.pullRequestReadyState as Mock).mockReturnValue('all');
+    (config.mergeConflictAction as Mock).mockReturnValue('label');
+    (config.mergeConflictLabel as Mock).mockReturnValue('conflict');
+    (config.retryCount as Mock).mockReturnValue(0);
+  });
+
+  test('removes it after a successful update', async () => {
+    const { updater, merge, removeLabel } = setup(1);
+
+    expect(await updater.update(owner, conflictPull())).toBe(true);
+
+    expect(merge).toHaveBeenCalledTimes(1);
+    expect(removeLabel.mock.calls).toEqual([[owner, repo, 1, 'conflict']]);
+  });
+
+  test('removes it when the pull request is already up to date', async () => {
+    const { updater, merge, removeLabel } = setup(0);
+
+    expect(await updater.update(owner, conflictPull())).toBe(false);
+
+    expect(merge).not.toHaveBeenCalled();
+    expect(removeLabel.mock.calls).toEqual([[owner, repo, 1, 'conflict']]);
+  });
+
+  test('makes no request when the label is not there', async () => {
+    const { updater, removeLabel } = setup(0);
+    const pull = conflictPull();
+    pull.labels = [{ name: 'sync' }];
+
+    await updater.update(owner, pull);
+
+    expect(removeLabel).not.toHaveBeenCalled();
+  });
+
+  test('keeps it, without a second comment, while the conflict remains', async () => {
+    const { updater, merge, removeLabel } = setup(1);
+    const pull = conflictPull();
+    merge.mockRejectedValue(new Error('Merge conflict'));
+    vi.spyOn(updater.github, 'getPullRequest').mockResolvedValue({
+      data: pull,
+    } as any);
+    const updateLabels = vi
+      .spyOn(updater.github, 'updateIssueLabels')
+      .mockResolvedValue({} as any);
+    const comment = vi
+      .spyOn(updater.github, 'createIssueComment')
+      .mockResolvedValue({} as any);
+
+    expect(await updater.update(owner, pull)).toBe(false);
+
+    expect(merge).toHaveBeenCalledTimes(1);
+    expect(removeLabel).not.toHaveBeenCalled();
+    expect(updateLabels).not.toHaveBeenCalled();
+    expect(comment).not.toHaveBeenCalled();
+  });
+
+  test('matches the label whatever its case', async () => {
+    const { updater, merge, removeLabel } = setup(1);
+    const pull = conflictPull();
+    pull.labels = [{ name: 'sync' }, { name: 'Conflict' }];
+    vi.spyOn(updater.github, 'getPullRequest').mockResolvedValue({
+      data: pull,
+    } as any);
+    const comment = vi
+      .spyOn(updater.github, 'createIssueComment')
+      .mockResolvedValue({} as any);
+
+    merge.mockRejectedValueOnce(new Error('Merge conflict'));
+    await updater.update(owner, pull);
+    expect(comment).not.toHaveBeenCalled();
+    expect(removeLabel).not.toHaveBeenCalled();
+
+    await updater.update(owner, pull);
+    expect(removeLabel).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    [[], 'the conflict label will be removed'],
+    [['conflict'], 'remove the conflict label to turn updates back on'],
+  ])(
+    'with EXCLUDED_LABELS %j, the comment says "%s"',
+    async (excluded, text) => {
+      (config.excludedLabels as Mock).mockReturnValue(excluded);
+      const { updater, merge } = setup(1);
+      const pull = conflictPull();
+      pull.labels = [{ name: 'sync' }];
+      merge.mockRejectedValue(new Error('Merge conflict'));
+      vi.spyOn(updater.github, 'getPullRequest').mockResolvedValue({
+        data: pull,
+      } as any);
+      vi.spyOn(updater.github, 'updateIssueLabels').mockResolvedValue(
+        {} as any,
+      );
+      const comment = vi
+        .spyOn(updater.github, 'createIssueComment')
+        .mockResolvedValue({} as any);
+
+      await updater.update(owner, pull);
+
+      expect(comment).toHaveBeenCalledTimes(1);
+      expect(comment.mock.calls[0][3]).toContain(text);
+    },
+  );
+
+  test('keeps it when the update fails for another reason', async () => {
+    const { updater, merge, removeLabel } = setup(1);
+    merge.mockRejectedValue(new Error('Server error'));
+
+    expect(await updater.update(owner, conflictPull())).toBe(false);
+
+    expect(removeLabel).not.toHaveBeenCalled();
+  });
+
+  // The comparison would report each of these as up to date, so the label is
+  // only kept if the pull request is skipped first.
+  test.each<[string, (pull: any) => void]>([
+    [
+      'is from a fork',
+      (pull) => (pull.head.repo.full_name = 'someone-else/fork'),
+    ],
+    [
+      'has an excluded label',
+      () => (config.excludedLabels as Mock).mockReturnValue(['conflict']),
+    ],
+    ['has no matching label', (pull) => (pull.labels = [{ name: 'conflict' }])],
+    [
+      'is filtered out as a draft',
+      (pull) => {
+        pull.draft = true;
+        (config.pullRequestReadyState as Mock).mockReturnValue(
+          'ready_for_review',
+        );
+      },
+    ],
+  ])('keeps it when the pull request %s', async (_reason, change) => {
+    const { updater, compare, removeLabel } = setup(0);
+    const pull = conflictPull();
+    change(pull);
+
+    expect(await updater.update(owner, pull)).toBe(false);
+
+    expect(compare).not.toHaveBeenCalled();
+    expect(removeLabel).not.toHaveBeenCalled();
+  });
+
+  test('keeps it when the comparison fails', async () => {
+    const { updater, compare, removeLabel } = setup(0);
+    compare.mockRejectedValue(new Error('Server error'));
+
+    expect(await updater.update(owner, conflictPull())).toBe(false);
+
+    expect(removeLabel).not.toHaveBeenCalled();
+  });
+
+  test.each([0, 1])(
+    'keeps it in a dry run when %i commits behind',
+    async (aheadBy) => {
+      (config.dryRun as Mock).mockReturnValue(true);
+      const { updater, removeLabel } = setup(aheadBy);
+
+      await updater.update(owner, conflictPull());
+
+      expect(removeLabel).not.toHaveBeenCalled();
+    },
+  );
+
+  test.each(['fail', 'ignore'])(
+    'keeps it when MERGE_CONFLICT_ACTION is %s',
+    async (action) => {
+      (config.mergeConflictAction as Mock).mockReturnValue(action);
+      const { updater, removeLabel } = setup(1);
+
+      expect(await updater.update(owner, conflictPull())).toBe(true);
+
+      expect(removeLabel).not.toHaveBeenCalled();
+    },
+  );
+
+  test('ignores a label that has already been removed', async () => {
+    const { updater, removeLabel, setFailed } = setup(1);
+    removeLabel.mockRejectedValue(
+      Object.assign(new Error('Label does not exist'), { status: 404 }),
+    );
+
+    expect(await updater.update(owner, conflictPull())).toBe(true);
+
+    expect(setFailed).not.toHaveBeenCalled();
+  });
+
+  test('fails the run, but still counts the update, when removal fails', async () => {
+    const { updater, removeLabel, setFailed } = setup(1);
+    removeLabel.mockRejectedValue(
+      Object.assign(new Error('Forbidden'), { status: 403 }),
+    );
+
+    expect(await updater.update(owner, conflictPull())).toBe(true);
+
+    expect(setFailed).toHaveBeenCalledWith(
+      "Caught error trying to remove label 'conflict': Forbidden",
+    );
+  });
+});
+
 describe('`conflicted` output across several pull requests', () => {
   test('stays true when a later pull request updates cleanly', async () => {
     (config.mergeConflictAction as Mock).mockReturnValue('ignore');
@@ -1339,7 +1574,7 @@ describe('update strategy error classification', () => {
     expect(mergeSpy).toHaveBeenCalledTimes(2);
   });
 
-  test('conflict labelling removes the configured filter labels', async () => {
+  test('conflict labelling keeps the configured filter labels', async () => {
     (config.mergeConflictAction as Mock).mockReturnValue('label');
     (config.mergeConflictLabel as Mock).mockReturnValue('conflict');
     (config.pullRequestFilter as Mock).mockReturnValue('labelled');
@@ -1362,8 +1597,8 @@ describe('update strategy error classification', () => {
     const result = await updater.strategy.execute(owner, mergeTestPull as any);
 
     expect(result).toBe(false);
-    // 'foo' is a filter label and is dropped; 'baz' is unrelated and kept.
     expect(issuesUpdate).toHaveBeenCalledWith(owner, repo, 1, [
+      'foo',
       'baz',
       'conflict',
     ]);

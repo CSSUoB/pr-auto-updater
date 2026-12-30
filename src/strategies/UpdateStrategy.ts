@@ -4,7 +4,9 @@ import { GitHubService, MergeParameters } from '../services/GitHubService';
 import { Output } from '../Output';
 import { isRequestError } from '../helpers/isRequestError';
 import { isGraphqlResponseError } from '../helpers/isGraphqlResponseError';
+import { clearConflictLabel } from '../helpers/clearConflictLabel';
 import { errorMessage } from '../helpers/errorMessage';
+import { isSameLabel } from '../helpers/isSameLabel';
 import type { PullRequestWithHeadRepo } from '../types';
 
 export interface UpdateStrategy {
@@ -72,6 +74,8 @@ abstract class BaseUpdateStrategy implements UpdateStrategy {
         }
       }
     }
+
+    await clearConflictLabel(this.config, this.github, pull);
     return true;
   }
 
@@ -150,27 +154,21 @@ abstract class BaseUpdateStrategy implements UpdateStrategy {
       );
       const currentLabels = prData.labels.map((l) => l.name).filter(Boolean);
 
-      if (!currentLabels.includes(label)) {
-        const labelSet = new Set([...currentLabels, label]);
+      if (!currentLabels.some((l) => isSameLabel(l, label))) {
+        // An excluded pull request is skipped, so its label is never removed.
+        const nextStep = this.config.excludedLabels().includes(label)
+          ? 'After that, remove the conflict label to turn updates back on.'
+          : 'After that, the conflict label will be removed the next time this pull request is checked.';
 
-        if (this.config.pullRequestFilter() === 'labelled') {
-          this.config
-            .pullRequestLabels()
-            .forEach((l: string) => labelSet.delete(l));
-        }
-
-        const newLabels = Array.from(labelSet) as string[];
-        await this.github.updateIssueLabels(
-          owner,
-          repo,
-          pull.number,
-          newLabels,
-        );
+        await this.github.updateIssueLabels(owner, repo, pull.number, [
+          ...currentLabels,
+          label,
+        ]);
         await this.github.createIssueComment(
           owner,
           repo,
           pull.number,
-          `This pull request has a merge conflict with the base branch! Please resolve the conflict manually, remove the conflict label and re-add the filter label (if applicable).`,
+          `This pull request has a merge conflict with the base branch! Please resolve the conflict manually. ${nextStep}`,
         );
       }
       return; // Exit here if action was label

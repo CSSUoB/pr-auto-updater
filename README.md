@@ -124,10 +124,9 @@ Set these as `env` values on the action's step. Only `GITHUB_TOKEN` is required.
   - `label`: label the pull request and comment on it.
 - `MERGE_CONFLICT_LABEL`: the label that `label` adds (default: `merge-conflict`).
 
-If you use `label` together with `PR_FILTER: labelled`, the action also removes the `PR_LABELS` labels, so it stops trying to update that pull request. After fixing the conflict:
+With `label`, the action tries the pull request again each time it runs, and comments only when it adds the label. Once the pull request has been updated, or is already up to date, the action removes the label.
 
-1. Remove the conflict label. If you leave it on, you won't be told about the next conflict.
-2. Add your `PR_LABELS` label back to turn updates on again.
+To stop updates after a conflict instead, add the conflict label to `EXCLUDED_LABELS`. You will then need to remove the label yourself after fixing the conflict.
 
 ### Example
 

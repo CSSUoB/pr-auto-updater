@@ -59,6 +59,20 @@ export class GitHubService {
     });
   }
 
+  async removeIssueLabel(
+    owner: string,
+    repo: string,
+    issueNumber: number,
+    name: string,
+  ) {
+    return this.rest.issues.removeLabel({
+      owner,
+      repo,
+      issue_number: issueNumber,
+      name,
+    });
+  }
+
   async createIssueComment(
     owner: string,
     repo: string,

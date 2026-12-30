@@ -75,6 +75,17 @@ describe('GitHubService REST methods', () => {
     expect(scope.isDone()).toEqual(true);
   });
 
+  test('removeIssueLabel deletes only the given label', async () => {
+    const scope = nock(api)
+      .delete(`/repos/${owner}/${repo}/issues/1/labels/merge%20conflict`)
+      .reply(200, []);
+
+    const service = new GitHubService(token);
+    await service.removeIssueLabel(owner, repo, 1, 'merge conflict');
+
+    expect(scope.isDone()).toEqual(true);
+  });
+
   test('createIssueComment posts the given body', async () => {
     const scope = nock(api)
       .post(`/repos/${owner}/${repo}/issues/1/comments`, {
