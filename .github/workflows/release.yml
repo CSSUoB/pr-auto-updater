@@ -39,6 +39,7 @@ jobs:
           gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$major" -f sha="$sha" -F force=true ||
             gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$major" -f sha="$sha"
         env:
-          GH_TOKEN: ${{ github.token }}
+          # The default token can't tag a commit whose workflow files have since changed.
+          GH_TOKEN: ${{ steps.generate-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
           NEW_TAG: ${{ steps.release-please.outputs.tag_name }}
