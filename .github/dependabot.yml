@@ -4,6 +4,8 @@ updates:
     directory: '/'
     schedule:
       interval: daily
+    commit-message:
+      prefix: 'deps'
     groups:
       deps:
         patterns:
@@ -13,6 +15,9 @@ updates:
     directory: '/'
     schedule:
       interval: daily
+    commit-message:
+      prefix: 'deps'
+      prefix-development: 'chore'
     groups:
       deps:
         patterns:
@@ -22,6 +27,8 @@ updates:
     directory: '/'
     schedule:
       interval: daily
+    commit-message:
+      prefix: 'ci'
     groups:
       gh-actions:
         patterns:

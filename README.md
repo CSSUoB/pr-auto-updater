@@ -10,6 +10,8 @@ A GitHub Action that keeps pull request branches up to date. When changes land o
 
 Create `.github/workflows/pr-auto-update.yml` in your repository:
 
+<!-- x-release-please-start-version -->
+
 ```yaml
 name: pr-auto-update
 on:
@@ -31,7 +33,11 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
 
+<!-- x-release-please-end -->
+
 Check the [releases page](https://github.com/CSSUoB/pr-auto-updater/releases) for the latest version. The action runs in Docker, so it needs a Linux runner.
+
+To get new versions without editing your workflow, use the `v6` tag instead. It moves to each new release until the next breaking change. <!-- x-release-please-major -->
 
 ### Running your checks after an update
 
@@ -42,6 +48,8 @@ To run them automatically, use a GitHub App token instead:
 1. [Register a GitHub App](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app) with read and write access to **Contents** and **Pull requests**, then install it on your repository.
 2. Save the app's client ID as a repository variable and its private key as a repository secret.
 3. Create a token in the workflow and pass it to the action:
+
+<!-- x-release-please-start-version -->
 
 ```yaml
 name: pr-auto-update
@@ -67,6 +75,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
 ```
+
+<!-- x-release-please-end -->
 
 ### Supported events
 
@@ -123,6 +133,8 @@ If you use `label` together with `PR_FILTER: labelled`, the action also removes 
 
 This updates pull requests labelled `sync`, unless they are drafts or labelled `on-hold`, and labels any that have conflicts:
 
+<!-- x-release-please-start-version -->
+
 ```yaml
 - uses: CSSUoB/pr-auto-updater@v6.0.1
   env:
@@ -135,6 +147,8 @@ This updates pull requests labelled `sync`, unless they are drafts or labelled `
     MERGE_CONFLICT_LABEL: conflict
 ```
 
+<!-- x-release-please-end -->
+
 ## Outputs
 
 | Name         | Description                                                      |
@@ -142,6 +156,8 @@ This updates pull requests labelled `sync`, unless they are drafts or labelled `
 | `conflicted` | `true` if any pull request had a merge conflict, or else `false` |
 
 To use it in a later step, set `MERGE_CONFLICT_ACTION` to `ignore` or `label`, because `fail` stops the job:
+
+<!-- x-release-please-start-version -->
 
 ```yaml
 - uses: CSSUoB/pr-auto-updater@v6.0.1
@@ -153,6 +169,8 @@ To use it in a later step, set `MERGE_CONFLICT_ACTION` to `ignore` or `label`, b
 - run: echo 'Merge conflicts found'
   if: steps.pr-auto-update.outputs.conflicted == 'true'
 ```
+
+<!-- x-release-please-end -->
 
 ## Limitations
 
