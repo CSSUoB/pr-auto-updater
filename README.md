@@ -28,7 +28,7 @@ jobs:
   pr-auto-update:
     runs-on: ubuntu-latest
     steps:
-      - uses: CSSUoB/pr-auto-updater@v7.0.0
+      - uses: CSSUoB/pr-auto-updater@v7.0.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
@@ -71,7 +71,7 @@ jobs:
           client-id: ${{ vars.PR_AUTO_UPDATE_CLIENT_ID }}
           private-key: ${{ secrets.PR_AUTO_UPDATE_PRIVATE_KEY }}
 
-      - uses: CSSUoB/pr-auto-updater@v7.0.0
+      - uses: CSSUoB/pr-auto-updater@v7.0.1
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
 ```
@@ -135,7 +135,7 @@ This updates pull requests labelled `sync`, unless they are drafts or labelled `
 <!-- x-release-please-start-version -->
 
 ```yaml
-- uses: CSSUoB/pr-auto-updater@v7.0.0
+- uses: CSSUoB/pr-auto-updater@v7.0.1
   env:
     GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     PR_FILTER: labelled
@@ -159,7 +159,7 @@ To use it in a later step, set `MERGE_CONFLICT_ACTION` to `ignore` or `label`, b
 <!-- x-release-please-start-version -->
 
 ```yaml
-- uses: CSSUoB/pr-auto-updater@v7.0.0
+- uses: CSSUoB/pr-auto-updater@v7.0.1
   id: pr-auto-update
   env:
     GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
